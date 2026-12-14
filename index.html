@@ -8,6 +8,17 @@
 <title>Siddhivinayak Engineering Company | Solar ERP</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<div id="applicationPdfStatus" class="msg muted">
+  PDF not selected.
+</div>
+<textarea
+  id="applicationPdfText"
+  rows="6"
+  placeholder="Extracted PDF text will appear here..."
+  readonly
+></textarea>
 <style>
 :root {
   font-family:Arial,sans-serif;color:#243447;background:#f3f6f8;
@@ -304,6 +315,15 @@ tbody tr:hover{background:#f9fbfc}
 
     <h4>Customer Information (ગ્રાહકની માહિતી)</h4>
     <div class="formgrid">
+<div>
+  <label>PM Surya Ghar Application PDF</label>
+  <input
+    id="applicationPdf"
+    type="file"
+    accept="application/pdf"
+  >
+  <small>Upload customer application PDF to auto-fill details.</small>
+</div>
       <div><label>Customer Name * (ગ્રાહકનું નામ)</label><input id="cName" placeholder="Customer name (ગ્રાહકનું નામ)"></div>
       <div><label>Phone (ફોન નંબર)</label><input id="cPhone" type="tel" placeholder="Phone number (ફોન નંબર)"></div>
       <div><label>City (શહેર)</label><input id="cCity" placeholder="City (શહેર)"></div>
@@ -1639,6 +1659,65 @@ $("backFromCustomerForm").onclick=cancelCustomerForm;
 $("pDate").value=new Date().toISOString().slice(0,10);
 resetChallanForm();
 checkLogin();
-</script>
+if (window.pdfjsLib) {
+ pdfjsLib.GlobalWorkerOptions.workerSrc =
+  "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+}
+
+$("applicationPdf").addEventListener("change", async function(){
+ const file=this.files[0];
+ if(!file)return;
+
+ const status=$("applicationPdfStatus");
+ const output=$("applicationPdfText");
+
+ status.textContent="Reading PDF...";
+ output.value="";
+
+ try{
+  if(!window.pdfjsLib)throw new Error("PDF.js library not loaded.");
+
+  const data=await file.arrayBuffer();
+  const pdf=await pdfjsLib.getDocument({data}).promise;
+  let fullText="";
+
+  for(let i=1;i<=pdf.numPages;i++){
+   status.textContent="Reading page "+i+" of "+pdf.numPages+"...";
+
+   const page=await pdf.getPage(i);
+   const content=await page.getTextContent();
+   let pageText=content.items.map(x=>x.str).join(" ");
+
+   if(pageText.trim().length<30){
+    if(!window.Tesseract)throw new Error("OCR library not loaded.");
+
+    const viewport=page.getViewport({scale:2});
+    const canvas=document.createElement("canvas");
+    canvas.width=viewport.width;
+    canvas.height=viewport.height;
+
+    await page.render({
+     canvasContext:canvas.getContext("2d"),
+     viewport
+    }).promise;
+
+    const result=await Tesseract.recognize(
+     canvas,"eng+guj"
+    );
+
+    pageText=result.data.text;
+   }
+
+   fullText+="\n\n--- PAGE "+i+" ---\n"+pageText;
+  }
+
+  output.value=fullText;
+  status.textContent="PDF reading completed. Please verify extracted text.";
+
+ }catch(error){
+  status.textContent="PDF Error: "+error.message;
+ }
+});
+script>
 </body>
 </html>
