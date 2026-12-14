@@ -871,6 +871,14 @@ function resetCustomerForm(){
  $("customerFormTitle").textContent="Add New Customer (નવો ગ્રાહક ઉમેરો)";
  $("saveCustomer").textContent="Save Customer (ગ્રાહક સેવ કરો)";
 
+ // Clear the previous customer's PDF so extracted details never carry over.
+ if($("applicationPdf")) $("applicationPdf").value="";
+ if($("applicationPdfText")) $("applicationPdfText").value="";
+ if($("applicationPdfStatus")){
+  $("applicationPdfStatus").textContent="PDF not selected.";
+  $("applicationPdfStatus").className="msg muted";
+ }
+
  [
   "cName","cPhone","cCity","cDistrict","cCapacity","cAmount",
   "cNationalApp","cConsumer","cPanelCompany","cPanelWatt","cPanelQty",
@@ -1742,6 +1750,7 @@ $("applicationPdf").addEventListener("change", async function(){
  const status=$("applicationPdfStatus");
  const output=$("applicationPdfText");
  output.value="";
+ status.className="msg muted";
  if(file.type!=="application/pdf" && !file.name.toLowerCase().endsWith(".pdf")){
   status.textContent="Please select a PDF file.";
   this.value="";
@@ -1801,6 +1810,7 @@ $("applicationPdf").addEventListener("change", async function(){
    :"PDF read successfully, but no matching blank fields were detected. Review the extracted text and enter details manually.";
  }catch(error){
   status.textContent="PDF Error: "+(error.message||"Unable to read this PDF.");
+  status.className="msg danger";
  }
 });
 </script>
